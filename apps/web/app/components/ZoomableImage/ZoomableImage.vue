@@ -12,15 +12,15 @@
 
     <template v-if="!isMobile && imagesLoaded[`gallery-img-${index}`]">
       <template v-if="disableZoom">
-        <picture>
+        <picture class="block w-full h-full min-h-0 min-w-0">
           <source v-if="webpSrcset" type="image/webp" :srcset="webpSrcset" :sizes="sizesAttr" />
           <source v-if="avifSrcset" type="image/avif" :srcset="avifSrcset" :sizes="sizesAttr" />
           <img v-bind="imgProps" :data-testid="`product-image-${index}`" @load="onImageLoad" />
         </picture>
       </template>
 
-      <Drift v-else :key="route.fullPath" :index="index">
-        <picture>
+      <Drift v-else :key="route.fullPath" :index="index" class="w-full h-full min-h-0 min-w-0">
+        <picture class="block w-full h-full min-h-0 min-w-0">
           <source v-if="webpSrcset" type="image/webp" :srcset="webpSrcset" :sizes="sizesAttr" />
           <source v-if="avifSrcset" type="image/avif" :srcset="avifSrcset" :sizes="sizesAttr" />
           <img v-bind="imgProps" :data-testid="`product-image-${index}`" @load="onImageLoad" />
@@ -28,7 +28,7 @@
       </Drift>
     </template>
 
-    <picture v-else>
+    <picture v-else class="block w-full h-full min-h-0 min-w-0">
       <source v-if="webpSrcset" type="image/webp" :srcset="webpSrcset" :sizes="sizesAttr" />
       <source v-if="avifSrcset" type="image/avif" :srcset="avifSrcset" :sizes="sizesAttr" />
       <img
