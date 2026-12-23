@@ -47,6 +47,9 @@ const setPreviousAndNextLink = (productsCatalog: Facet, facetsFromUrl: FacetSear
   }
 };
 
+/** One address per page: no query string and no trailing slash (except the homepage). */
+const toCanonicalPath = (path: string) => path.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/';
+
 export const useCanonical: UseCanonicalReturn = () => {
   const state = useState<UseCanonicalState>(`useCanonical`, () => ({
     loading: false,
@@ -67,22 +70,23 @@ export const useCanonical: UseCanonicalReturn = () => {
     const runtimeConfig = useRuntimeConfig();
     const localePath = useLocalePath();
     const { locales, defaultLocale } = useI18n();
+    const canonicalPath = toCanonicalPath(route.fullPath);
 
     const alternateLocales = locales.value.map((item: LocaleObject) => {
       return {
         rel: 'alternate',
         hreflang: item.code,
-        href: `${runtimeConfig.public.domain}${localePath(route.fullPath, item.code)}`,
+        href: `${runtimeConfig.public.domain}${localePath(canonicalPath, item.code)}`,
       };
     });
 
     useHead({
       link: [
-        { rel: 'canonical', href: `${runtimeConfig.public.domain}${localePath(route.fullPath)}` },
+        { rel: 'canonical', href: `${runtimeConfig.public.domain}${localePath(canonicalPath)}` },
         {
           rel: 'alternate',
           hreflang: 'x-default',
-          href: `${runtimeConfig.public.domain}${localePath(route.fullPath, defaultLocale)}`,
+          href: `${runtimeConfig.public.domain}${localePath(canonicalPath, defaultLocale)}`,
         },
         ...alternateLocales,
       ],
@@ -110,10 +114,14 @@ export const useCanonical: UseCanonicalReturn = () => {
     const localePath = useLocalePath();
     const runtimeConfig = useRuntimeConfig();
 
-    const canonicalLink =
+    const canonicalPath = toCanonicalPath(route.fullPath);
+    const baseLink =
       canonicalOverride && canonicalOverride.trim() !== ''
         ? canonicalOverride
-        : `${runtimeConfig.public.domain}${localePath(route.fullPath, $i18n.locale.value)}`;
+        : `${runtimeConfig.public.domain}${localePath(canonicalPath, $i18n.locale.value)}`;
+    const page = Number(facetsFromUrl?.page) || 1;
+    // Later result pages keep their own address; filters and sorting point to the plain category.
+    const canonicalLink = page > 1 && !canonicalOverride?.trim() ? `${baseLink}?page=${page}` : baseLink;
 
     useHead({
       link: [
@@ -133,14 +141,14 @@ export const useCanonical: UseCanonicalReturn = () => {
               hreflang: key,
               href:
                 key === `x-default`
-                  ? `${runtimeConfig.public.domain}${localePath(route.fullPath, $i18n.locale.value)}`
-                  : `${runtimeConfig.public.domain}${localePath(route.fullPath, key as Locale)}`,
+                  ? `${runtimeConfig.public.domain}${localePath(canonicalPath, $i18n.locale.value)}`
+                  : `${runtimeConfig.public.domain}${localePath(canonicalPath, key as Locale)}`,
             },
           ],
         });
       });
     }
-    setPreviousAndNextLink(productsCatalog, facetsFromUrl, canonicalLink);
+    setPreviousAndNextLink(productsCatalog, facetsFromUrl, baseLink);
     state.value.loading = false;
   };
 

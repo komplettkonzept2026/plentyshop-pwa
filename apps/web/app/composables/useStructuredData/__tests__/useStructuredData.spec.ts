@@ -179,7 +179,7 @@ describe('useStructuredData', () => {
     });
   });
 
-  it('emits Product schema with Offer, return policy and shipping details when price is available', () => {
+  it('emits Product schema with Offer and return policy, without invented shipping costs, when price is available', () => {
     const { setProductMetaData } = useStructuredData();
 
     setProductMetaData({
@@ -214,35 +214,37 @@ describe('useStructuredData', () => {
         inStoreReturnsOffered: false,
         url: 'https://www.komplett-konzept.de/widerruf',
       },
-      shippingDetails: {
-        '@type': 'OfferShippingDetails',
-        '@id': 'https://www.komplett-konzept.de/#shipping-details',
-        shippingRate: {
-          '@type': 'MonetaryAmount',
-          value: '0.00',
-          currency: 'EUR',
-        },
-        shippingDestination: {
-          '@type': 'DefinedRegion',
-          addressCountry: 'DE',
-        },
-        deliveryTime: {
-          '@type': 'ShippingDeliveryTime',
-          handlingTime: {
-            '@type': 'QuantitativeValue',
-            minValue: 0,
-            maxValue: 1,
-            unitCode: 'DAY',
-          },
-          transitTime: {
-            '@type': 'QuantitativeValue',
-            minValue: 1,
-            maxValue: 3,
-            unitCode: 'DAY',
-          },
-        },
-      },
     });
+  });
+
+  it('uses the real manufacturer as brand when no SEO brand is set', () => {
+    vi.mocked(productSeoSettingsGetters.getBrand).mockReturnValueOnce('');
+    vi.mocked(productSeoSettingsGetters.getSeoManufacturer).mockReturnValueOnce('');
+    vi.mocked(productGetters.getManufacturer).mockReturnValueOnce({ name: 'SKF' } as never);
+
+    useStructuredData().setProductMetaData({ texts: {} } as never);
+
+    const structuredData = getStructuredDataByKey('ld-product');
+    expect(structuredData.brand).toEqual({ '@type': 'Brand', name: 'SKF' });
+    expect(structuredData.manufacturer).toEqual({ '@type': 'Organization', name: 'SKF' });
+  });
+
+  it.each(['Musterfirma', 'Keine Angabe', ' musterfirma '])('never emits the placeholder %s', (name) => {
+    vi.mocked(productSeoSettingsGetters.getBrand).mockReturnValueOnce(name);
+    vi.mocked(productSeoSettingsGetters.getSeoManufacturer).mockReturnValueOnce(name);
+    vi.mocked(productGetters.getManufacturer).mockReturnValueOnce({ name } as never);
+
+    useStructuredData().setProductMetaData({ texts: {} } as never);
+
+    const structuredData = getStructuredDataByKey('ld-product');
+    expect(structuredData.brand).toBeUndefined();
+    expect(structuredData.manufacturer).toBeUndefined();
+  });
+
+  it('omits the review property when there are no reviews', () => {
+    useProductReviewAverage.mockReturnValue({ data: ref({}) });
+    useStructuredData().setProductMetaData({ texts: {} } as never);
+    expect(getStructuredDataByKey('ld-product')).not.toHaveProperty('review');
   });
 
   it('omits Offer when price is unavailable', () => {
@@ -272,7 +274,7 @@ describe('useStructuredData', () => {
     expect(structuredData.offers.availability).toBe('https://schema.org/InStock');
     expect(structuredData.offers.price).toBe('589.00');
     expect(structuredData.offers.hasMerchantReturnPolicy).toBeDefined();
-    expect(structuredData.offers.shippingDetails).toBeDefined();
+    expect(structuredData.offers.shippingDetails).toBeUndefined();
   });
 
   it('emits OutOfStock when SEO availability is empty and net stock is zero', () => {

@@ -81,7 +81,7 @@
         </template>
         <template v-if="key === 'manufacturer' && configuration?.fields?.manufacturer">
           <div
-            v-if="manufacturer"
+            v-if="isRealManufacturerName(manufacturer?.externalName)"
             class="mb-1 typography-text-xs text-neutral-500 max-w-full truncate"
             data-testid="productcard-manufacturer"
           >

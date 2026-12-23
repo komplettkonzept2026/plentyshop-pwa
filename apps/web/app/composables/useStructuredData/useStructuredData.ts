@@ -10,9 +10,9 @@ import type {
 import { productGetters, reviewGetters, productSeoSettingsGetters } from '@plentymarkets/shop-api';
 import type { Product, CanonicalAlternate } from '@plentymarkets/shop-api';
 import { paths } from '~/utils/paths';
+import { isRealManufacturerName } from '~/utils/placeholderManufacturer';
 
-const ORGANIZATION_LOGO =
-  'https://cdn03.plentymarkets.com/evlxcyoplb75/frontend/BestTrade/Logos/Logo_ohne_GmbH.jpg';
+const ORGANIZATION_LOGO = 'https://cdn03.plentymarkets.com/evlxcyoplb75/frontend/BestTrade/Logos/Logo_ohne_GmbH.jpg';
 
 const SCHEMA_IN_STOCK = 'https://schema.org/InStock';
 const SCHEMA_OUT_OF_STOCK = 'https://schema.org/OutOfStock';
@@ -224,13 +224,17 @@ export const useStructuredData: useStructuredDataReturn = () => {
     const mpn = productSeoSettingsGetters.getMpn(product);
     if (mpn) metaObject.mpn = mpn;
 
-    const brand = productSeoSettingsGetters.getBrand(product);
+    const manufacturerName =
+      [productSeoSettingsGetters.getSeoManufacturer(product), productGetters.getManufacturer(product)?.name]
+        .find(isRealManufacturerName)
+        ?.trim() ?? '';
+
+    const seoBrand = productSeoSettingsGetters.getBrand(product);
+    const brand = isRealManufacturerName(seoBrand) ? seoBrand : manufacturerName;
     if (brand) {
       metaObject.brand = { '@type': 'Brand', name: brand };
     }
 
-    const manufacturerName =
-      productSeoSettingsGetters.getSeoManufacturer(product) || productGetters.getManufacturer(product)?.name || '';
     if (manufacturerName) {
       metaObject.manufacturer = { '@type': 'Organization', name: manufacturerName };
     }
@@ -255,7 +259,7 @@ export const useStructuredData: useStructuredDataReturn = () => {
       };
     }
 
-    if (reviewAverage.value) {
+    if (reviewAverage.value && totalReviews > 0) {
       metaObject.review = reviewGetters.getReviewItems(productReviews.value).map((reviewItem) => ({
         '@type': 'Review',
         reviewRating: {
@@ -289,39 +293,8 @@ export const useStructuredData: useStructuredDataReturn = () => {
           inStoreReturnsOffered: false,
           url: `${domain}/widerruf`,
         },
-        // Google OfferShippingDetails requires shippingRate + shippingDestination + deliveryTime.
-        // /shipping currently has no CMS rates ("Keine Versandinformationen verfügbar"); values
-        // follow SCHEMA-FOR-DEV-TEAM.md German-market defaults (free DE ship, 0–1 handling, 1–3 transit).
-        shippingDetails: {
-          '@type': 'OfferShippingDetails',
-          '@id': `${domain}/#shipping-details`,
-          name: 'Shipping Information',
-          url: `${domain}/shipping`,
-          shippingRate: {
-            '@type': 'MonetaryAmount',
-            value: '0.00',
-            currency: priceCurrency || 'EUR',
-          },
-          shippingDestination: {
-            '@type': 'DefinedRegion',
-            addressCountry: 'DE',
-          },
-          deliveryTime: {
-            '@type': 'ShippingDeliveryTime',
-            handlingTime: {
-              '@type': 'QuantitativeValue',
-              minValue: 0,
-              maxValue: 1,
-              unitCode: 'DAY',
-            },
-            transitTime: {
-              '@type': 'QuantitativeValue',
-              minValue: 1,
-              maxValue: 3,
-              unitCode: 'DAY',
-            },
-          },
-        },
+        // No shippingDetails until real shipping rates are maintained: the shop charges shipping,
+        // so a fixed 0.00 EUR rate would contradict the visible price note.
       };
 
       const priceValidUntil = productSeoSettingsGetters.getPriceValidUntil(product);

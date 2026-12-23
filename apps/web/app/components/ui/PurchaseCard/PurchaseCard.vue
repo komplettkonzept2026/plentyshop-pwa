@@ -621,7 +621,7 @@ const isNotValidVariation = computed(() => (getCombination() ? '' : t('product.a
 const showPayPalButtons = computed(() => Boolean(getCombination()) && productGetters.isSalable(props?.product));
 const manufacturerName = computed(() => {
   const manufacturer = productGetters.getManufacturer(props.product);
-  return manufacturer?.name || '';
+  return isRealManufacturerName(manufacturer?.name) ? manufacturer.name : '';
 });
 
 // --- EU-GEWAEHRLEISTUNGSLABEL ---
